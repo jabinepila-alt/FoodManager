@@ -1,10 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿namespace FoodManager.Modeles;
 
-namespace FoodManager.Modeles
+public enum TypeMouvement
 {
-    internal class Class1
-    {
-    }
+    Entree,
+    Sortie
 }
