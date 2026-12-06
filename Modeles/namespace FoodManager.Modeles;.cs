@@ -1,10 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿namespace FoodManager.Modeles;
 
-namespace FoodManager.Modeles
+public class ProduitSec : Produit
 {
-    internal class Class1
-    {
-    }
+    public ProduitSec(string nom, int quantite, int seuilAlerte,
+                      DateTime datePeremption, int idCategorie)
+        : base(nom, quantite, seuilAlerte, datePeremption, idCategorie) { }
+
+    public override string Type => "Sec";
+    public override int DelaiAlerteJours => 14;
 }

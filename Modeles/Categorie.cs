@@ -1,10 +1,13 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿namespace FoodManager.Modeles;
 
-namespace FoodManager.Modeles
+public class Categorie
 {
-    internal class Class1
+    public int Id { get; }
+    public string Libelle { get; }
+
+    public Categorie(int id, string libelle)
     {
+        Id = id;
+        Libelle = libelle;
     }
 }
