@@ -10,4 +10,7 @@ public class Categorie
         Id = id;
         Libelle = libelle;
     }
-}
+    public override string ToString() => Libelle;
+    
+        
+    }

@@ -1,4 +1,6 @@
+using FoodManager.Modeles;
 using FoodManager.Donnees;
+
 namespace FoodManager
 {
     internal static class Program

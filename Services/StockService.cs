@@ -72,4 +72,16 @@ public class StockService
         lignes.AddRange(elements.Select(e => e.VersCsv()));
         File.WriteAllLines(chemin, lignes, Encoding.UTF8);
     }
+
+    public List<Categorie> Categories() => _categories.ListerToutes();
+
+    public void AjouterProduit(Produit produit) => _produits.Ajouter(produit);
+
+    public void ModifierProduit(Produit produit) => _produits.Modifier(produit);
+
+    public void SupprimerProduit(int id) => _produits.Supprimer(id);
+
+    public List<MouvementStock> Historique(int idProduit) =>
+        _mouvements.ListerParProduit(idProduit);
 }
+   
