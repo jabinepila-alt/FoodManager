@@ -5,6 +5,15 @@ namespace FoodManager.Fenetres;
 
 public class FormConnexion : Form
 {
+    // Dimensions de la fenêtre. Toutes les positions ci-dessous en dépendent :
+    // pour changer la taille, on ne modifie que ces deux nombres.
+    private const int LargeurFenetre = 600;
+    private const int HauteurFenetre = 600;
+
+    // Taille des champs et du bouton, et position pour les CENTRER horizontalement
+    private const int LargeurChamp = 340;
+    private const int XChamp = (LargeurFenetre - LargeurChamp) / 2;   // = 130
+
     private readonly TextBox txtIdentifiant = new();
     private readonly TextBox txtMotDePasse = new();
     private readonly Button btnConnexion = new() { Text = "SE CONNECTER" };
@@ -16,7 +25,7 @@ public class FormConnexion : Form
     public FormConnexion()
     {
         Text = "FoodManager - Connexion";
-        ClientSize = new Size(600, 600);
+        ClientSize = new Size(LargeurFenetre, HauteurFenetre);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -24,26 +33,27 @@ public class FormConnexion : Form
         BackColor = Theme.VertFonce;          // le bas de la fenêtre est vert foncé
         AcceptButton = btnConnexion;          // la touche Entrée valide
 
-        // Bandeau du haut (terracotta) avec logo, nom et slogan
-        var entete = new Panel { Dock = DockStyle.Top, Height = 200, BackColor = Theme.Terracotta };
-        entete.Controls.Add(CreerTexte("🥕", 40, 22, 80, FontStyle.Regular, "Segoe UI Emoji"));
-        entete.Controls.Add(CreerTexte("FoodManager", 24, 105, 45, FontStyle.Bold));
-        entete.Controls.Add(CreerTexte("Vos provisions, toujours à jour", 11, 152, 30, FontStyle.Regular));
+        // Bandeau du haut (terracotta) : logo, nom, slogan
+        var entete = new Panel { Dock = DockStyle.Top, Height = 250, BackColor = Theme.Terracotta };
+        entete.Controls.Add(CreerTexte("🥕", 44, 28, 95, FontStyle.Regular, "Segoe UI Emoji"));
+        entete.Controls.Add(CreerTexte("FoodManager", 28, 124, 56, FontStyle.Bold));
+        entete.Controls.Add(CreerTexte("Vos provisions, toujours à jour", 12, 190, 36, FontStyle.Regular));
         Controls.Add(entete);
 
-        // Champs de saisie sur fond blanc arrondi
-        Controls.Add(CreerChamp(txtIdentifiant, 250, "Identifiant", false));
-        Controls.Add(CreerChamp(txtMotDePasse, 312, "Mot de passe", true));
+        // Champs de saisie : fond blanc arrondi, centrés
+        Controls.Add(CreerChamp(txtIdentifiant, 300, "Identifiant", false));
+        Controls.Add(CreerChamp(txtMotDePasse, 368, "Mot de passe", true));
 
-        // Bouton principal
-        btnConnexion.SetBounds(50, 392, 300, 48);
+        // Bouton principal, centré
+        btnConnexion.SetBounds(XChamp, 450, LargeurChamp, 54);
         Theme.Styler(btnConnexion, StyleBouton.Principal);
-        btnConnexion.Font = Theme.Police(12, FontStyle.Bold);
+        btnConnexion.Font = Theme.Police(13, FontStyle.Bold);
         btnConnexion.Click += btnConnexion_Click;
         Controls.Add(btnConnexion);
     }
 
-    // Crée un texte centré sur toute la largeur du bandeau
+    // Texte centré sur TOUTE la largeur de la fenêtre (Width = LargeurFenetre,
+    // alignement au milieu) : il reste donc centré quelle que soit la taille choisie.
     private static Label CreerTexte(string texte, float taille, int haut, int hauteur,
         FontStyle style, string police = "Segoe UI") => new()
         {
@@ -55,24 +65,26 @@ public class FormConnexion : Form
             AutoSize = false,
             Left = 0,
             Top = haut,
-            Width = 400,
+            Width = LargeurFenetre,
             Height = hauteur
         };
 
     // Un champ = un panneau blanc arrondi contenant une TextBox sans bordure
     private static Panel CreerChamp(TextBox zone, int haut, string indication, bool motDePasse)
     {
+        const int HauteurChamp = 52;
+
         zone.BorderStyle = BorderStyle.None;
         zone.BackColor = Color.White;
-        zone.Font = Theme.Police(12);
+        zone.Font = Theme.Police(13);
         zone.PlaceholderText = indication;
         zone.UseSystemPasswordChar = motDePasse;
-        zone.SetBounds(16, 11, 268, 24);
+        zone.SetBounds(20, 13, LargeurChamp - 40, 28);
 
         var panneau = new Panel { BackColor = Color.White };
-        panneau.SetBounds(50, haut, 300, 46);
+        panneau.SetBounds(XChamp, haut, LargeurChamp, HauteurChamp);
         panneau.Controls.Add(zone);
-        Theme.Arrondir(panneau, 14);
+        Theme.Arrondir(panneau, 16);
         return panneau;
     }
 

@@ -11,7 +11,7 @@ public partial class FormPrincipal : Form
     // Les trois « vues » du tableau, choisies depuis le menu latéral
     private enum FiltreType { Tous, Frais, Sec }
 
-    private const int LargeurMenu = 250;
+    private const int LargeurMenu = 290;
 
     private readonly StockService _service;
     private readonly Utilisateur _utilisateur;
@@ -28,7 +28,7 @@ public partial class FormPrincipal : Form
     private readonly Dictionary<FiltreType, Button> _boutonsMenu = new();
 
     // Polices créées une seule fois (créer une police à chaque affichage gaspille de la mémoire)
-    private static readonly Font PoliceMenu = Theme.Police(10.5f);
+    private static readonly Font PoliceMenu = Theme.Police(10f);
     private static readonly Font PoliceMenuActif = Theme.Police(10.5f, FontStyle.Bold);
 
     // Couleurs d'alerte douces (pastel) et leur version « ligne sélectionnée »
@@ -86,7 +86,7 @@ public partial class FormPrincipal : Form
     {
         Text = "FoodManager - Gestion des provisions";
         Size = new Size(1300, 760);
-        MinimumSize = new Size(1050, 720);
+        MinimumSize = new Size(1250, 760);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Theme.Creme;
 
@@ -176,30 +176,21 @@ public partial class FormPrincipal : Form
         lblResume.Font = Theme.Police(10.5f);
         lblResume.ForeColor = Color.FromArgb(150, 90, 55);
 
-        // Bloc de droite : champ de recherche arrondi + quantité
+        // Bloc de droite : uniquement le champ de recherche (la quantité est dans le menu)
         var droite = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
-            Width = 470,
+            Width = 290,
             WrapContents = false,
             BackColor = Theme.Creme,
             Padding = new Padding(0, 14, 0, 0)
         };
         droite.Controls.Add(CreerChampRecherche());
-        droite.Controls.Add(CreerEtiquette("Quantité"));
-
-        numQuantite.Minimum = 1;
-        numQuantite.Maximum = 10000;
-        numQuantite.Value = 1;
-        numQuantite.Width = 80;
-        numQuantite.Font = Theme.Police(11);
-        numQuantite.Margin = new Padding(0, 8, 0, 0);
-        droite.Controls.Add(numQuantite);
 
         entete.Controls.Add(droite);
         entete.Controls.Add(lblVue);
         entete.Controls.Add(lblResume);
-        return entete;
+        return entete;     // obligatoire : la méthode doit renvoyer le panneau construit
     }
 
     // Champ de recherche : panneau blanc arrondi contenant une TextBox sans bordure
@@ -267,11 +258,11 @@ public partial class FormPrincipal : Form
         liste.Controls.Add(new Label
         {
             Text = "FoodManager",
-            Font = Theme.Police(19, FontStyle.Bold),
+            Font = Theme.Police(17, FontStyle.Bold),
             ForeColor = Theme.Creme,
             AutoSize = false,
             Width = LargeurMenu,
-            Height = 72,
+            Height = 64,
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(22, 0, 0, 0),
             Margin = Padding.Empty
@@ -304,6 +295,10 @@ public partial class FormPrincipal : Form
         liste.Controls.Add(CreerItemMenu("Sortie de stock", btnSortie_Click));
         liste.Controls.Add(CreerItemMenu("Historique", btnHistorique_Click));
 
+        liste.Controls.Add(CreerSection("STOCK"));
+        liste.Controls.Add(CreerChampQuantite());      // <- nouvelle ligne
+        liste.Controls.Add(CreerItemMenu("Entrée de stock", btnEntree_Click));
+
         liste.Controls.Add(CreerSection("RAPPORTS"));
         liste.Controls.Add(CreerItemMenu("Liste de courses (CSV)", btnCourses_Click));
         liste.Controls.Add(CreerItemMenu("Statistiques", btnStats_Click));
@@ -320,6 +315,37 @@ public partial class FormPrincipal : Form
         menu.Controls.Add(liste);   // Fill d'abord
         menu.Controls.Add(pied);    // puis Bottom
         return menu;
+    }
+
+    // Champ « Quantité » placé dans le menu, juste au-dessus des boutons Entrée / Sortie
+    private Panel CreerChampQuantite()
+    {
+        numQuantite.Minimum = 1;
+        numQuantite.Maximum = 10000;
+        numQuantite.Value = 1;
+        numQuantite.Width = 80;
+        numQuantite.Font = Theme.Police(11);
+        numQuantite.Location = new Point(150, 6);
+
+        var etiquette = new Label
+        {
+            Text = "Quantité :",
+            AutoSize = true,
+            ForeColor = Theme.Creme,
+            Font = PoliceMenu,
+            Location = new Point(22, 10)
+        };
+
+        var panneau = new Panel
+        {
+            Width = LargeurMenu,
+            Height = 44,
+            Margin = Padding.Empty,
+            BackColor = Theme.VertFonce
+        };
+        panneau.Controls.Add(etiquette);
+        panneau.Controls.Add(numQuantite);
+        return panneau;
     }
 
     // Petit titre de section dans le menu
@@ -343,7 +369,7 @@ public partial class FormPrincipal : Form
         {
             Text = texte,
             Width = LargeurMenu,
-            Height = 38,
+            Height = 34,
             FlatStyle = FlatStyle.Flat,
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(22, 0, 0, 0),
