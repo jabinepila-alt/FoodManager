@@ -8,21 +8,50 @@ namespace FoodManager;
 public partial class FormPrincipal : Form
 {
     private readonly StockService _service;
+    private readonly Utilisateur _utilisateur;
 
     private readonly DataGridView dgvProduits = new();
     private readonly TextBox txtRecherche = new();
     private readonly NumericUpDown numQuantite = new();
     private readonly Label lblInfo = new();
 
-    public FormPrincipal()
+    public FormPrincipal(Utilisateur utilisateur)
     {
+        _utilisateur = utilisateur;
         InitializeComponent();
         _service = new StockService(
             new ProduitRepository(),
             new MouvementRepository(),
             new CategorieRepository());
         CreerInterface();
+        Text += $" - {_utilisateur.Identifiant} ({_utilisateur.Role})";
+        AppliquerDroits();
         ChargerProduits();
+    }
+
+    // ---------- Droits selon le rôle ----------
+
+    // Un compte « Utilisateur » ne peut ni modifier ni supprimer un produit.
+    private void AppliquerDroits()
+    {
+        if (_utilisateur.EstAdmin) return;
+
+        foreach (Button bouton in Tous(this).OfType<Button>()
+                     .Where(b => b.Text == "Modifier" || b.Text == "Supprimer"))
+        {
+            bouton.Enabled = false;
+        }
+    }
+
+    // Parcourt récursivement tous les contrôles (y compris ceux du FlowLayoutPanel).
+    private static IEnumerable<Control> Tous(Control parent)
+    {
+        foreach (Control c in parent.Controls)
+        {
+            yield return c;
+            foreach (Control enfant in Tous(c))
+                yield return enfant;
+        }
     }
 
     // ---------- Construction de l'interface ----------

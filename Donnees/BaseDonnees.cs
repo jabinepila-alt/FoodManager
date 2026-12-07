@@ -36,6 +36,13 @@ public static class BaseDonnees
                 DatePeremption TEXT NOT NULL,
                 IdCategorie    INTEGER NOT NULL REFERENCES Categorie(Id)
             );
+
+                CREATE TABLE IF NOT EXISTS Utilisateur (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Identifiant TEXT NOT NULL UNIQUE,
+                MotDePasseHash TEXT NOT NULL,
+                Role TEXT NOT NULL CHECK (Role IN ('Administrateur','Utilisateur'))
+            );
             CREATE TABLE IF NOT EXISTS MouvementStock (
                 Id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 IdProduit     INTEGER NOT NULL REFERENCES Produit(Id) ON DELETE CASCADE,

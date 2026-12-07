@@ -1,21 +1,16 @@
-using FoodManager.Modeles;
+using FoodManager;
 using FoodManager.Donnees;
+using FoodManager.Fenetres;
 
-namespace FoodManager
+ApplicationConfiguration.Initialize();
+BaseDonnees.Initialiser();
+
+var repo = new UtilisateurRepository();
+repo.CreerSiAbsent("admin", "admin123", "Administrateur");
+repo.CreerSiAbsent("employe", "employe123", "Utilisateur");
+
+using (var connexion = new FormConnexion())
 {
-    internal static class Program
-    {
-        /// <summary>
-        ///  The main entry point for the application.
-        /// </summary>
-        [STAThread]
-        static void Main()
-        {
-            // To customize application configuration such as set high DPI settings or default font,
-            // see https://aka.ms/applicationconfiguration.
-            ApplicationConfiguration.Initialize();
-            BaseDonnees.Initialiser();
-            Application.Run(new FormPrincipal());
-        }
-    }
+    if (connexion.ShowDialog() != DialogResult.OK) return;
+    Application.Run(new FormPrincipal(connexion.Connecte!));
 }
