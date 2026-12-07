@@ -1,5 +1,4 @@
-﻿using System.Drawing.Drawing2D;
-using FoodManager.Donnees;
+﻿using FoodManager.Donnees;
 using FoodManager.Modeles;
 
 namespace FoodManager.Fenetres;
@@ -8,7 +7,7 @@ public class FormConnexion : Form
 {
     private readonly TextBox txtIdentifiant = new();
     private readonly TextBox txtMotDePasse = new();
-    private readonly Button btnConnexion = new();
+    private readonly Button btnConnexion = new() { Text = "SE CONNECTER" };
     private readonly UtilisateurRepository _repo = new();
     private int _essais;
 
@@ -17,71 +16,67 @@ public class FormConnexion : Form
     public FormConnexion()
     {
         Text = "FoodManager - Connexion";
-        ClientSize = new Size(380, 460);
+        ClientSize = new Size(600, 600);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        DoubleBuffered = true;
-        AcceptButton = btnConnexion;
+        BackColor = Theme.VertFonce;          // le bas de la fenêtre est vert foncé
+        AcceptButton = btnConnexion;          // la touche Entrée valide
 
-        Controls.Add(CreerTexte("🥗", 40, 40, 70, FontStyle.Regular, "Segoe UI Emoji"));
-        Controls.Add(CreerTexte("FoodManager", 22, 115, 50, FontStyle.Bold));
-        Controls.Add(CreerTexte("Connexion", 12, 165, 30, FontStyle.Regular));
+        // Bandeau du haut (terracotta) avec logo, nom et slogan
+        var entete = new Panel { Dock = DockStyle.Top, Height = 200, BackColor = Theme.Terracotta };
+        entete.Controls.Add(CreerTexte("🥕", 40, 22, 80, FontStyle.Regular, "Segoe UI Emoji"));
+        entete.Controls.Add(CreerTexte("FoodManager", 24, 105, 45, FontStyle.Bold));
+        entete.Controls.Add(CreerTexte("Vos provisions, toujours à jour", 11, 152, 30, FontStyle.Regular));
+        Controls.Add(entete);
 
-        Controls.Add(CreerChamp(txtIdentifiant, 225, "Identifiant", false));
-        Controls.Add(CreerChamp(txtMotDePasse, 280, "Mot de passe", true));
+        // Champs de saisie sur fond blanc arrondi
+        Controls.Add(CreerChamp(txtIdentifiant, 250, "Identifiant", false));
+        Controls.Add(CreerChamp(txtMotDePasse, 312, "Mot de passe", true));
 
-        btnConnexion.Text = "SE CONNECTER";
-        btnConnexion.SetBounds(50, 345, 280, 44);
-        btnConnexion.FlatStyle = FlatStyle.Flat;
-        btnConnexion.FlatAppearance.BorderSize = 0;
-        btnConnexion.BackColor = Color.FromArgb(150, 200, 20);
-        btnConnexion.ForeColor = Color.White;
-        btnConnexion.Font = new Font("Segoe UI", 11, FontStyle.Bold);
-        btnConnexion.Cursor = Cursors.Hand;
+        // Bouton principal
+        btnConnexion.SetBounds(50, 392, 300, 48);
+        Theme.Styler(btnConnexion, StyleBouton.Principal);
+        btnConnexion.Font = Theme.Police(12, FontStyle.Bold);
         btnConnexion.Click += btnConnexion_Click;
         Controls.Add(btnConnexion);
     }
 
-    // Dégradé vert dessiné en code (aucune image nécessaire)
-    protected override void OnPaintBackground(PaintEventArgs e)
-    {
-        using var pinceau = new LinearGradientBrush(
-            ClientRectangle, Color.FromArgb(150, 200, 90), Color.FromArgb(10, 45, 25), 90f);
-        e.Graphics.FillRectangle(pinceau, ClientRectangle);
-    }
-
+    // Crée un texte centré sur toute la largeur du bandeau
     private static Label CreerTexte(string texte, float taille, int haut, int hauteur,
         FontStyle style, string police = "Segoe UI") => new()
         {
             Text = texte,
             Font = new Font(police, taille, style),
-            ForeColor = Color.White,
+            ForeColor = Theme.Creme,
             BackColor = Color.Transparent,
             TextAlign = ContentAlignment.MiddleCenter,
             AutoSize = false,
             Left = 0,
             Top = haut,
-            Width = 380,
+            Width = 400,
             Height = hauteur
         };
 
-    // Un champ = un panneau blanc contenant une TextBox sans bordure
+    // Un champ = un panneau blanc arrondi contenant une TextBox sans bordure
     private static Panel CreerChamp(TextBox zone, int haut, string indication, bool motDePasse)
     {
         zone.BorderStyle = BorderStyle.None;
-        zone.Font = new Font("Segoe UI", 12);
+        zone.BackColor = Color.White;
+        zone.Font = Theme.Police(12);
         zone.PlaceholderText = indication;
         zone.UseSystemPasswordChar = motDePasse;
-        zone.SetBounds(12, 10, 256, 24);
+        zone.SetBounds(16, 11, 268, 24);
 
         var panneau = new Panel { BackColor = Color.White };
-        panneau.SetBounds(50, haut, 280, 44);
+        panneau.SetBounds(50, haut, 300, 46);
         panneau.Controls.Add(zone);
+        Theme.Arrondir(panneau, 14);
         return panneau;
     }
 
+    // La logique de connexion est identique à la version précédente
     private void btnConnexion_Click(object? sender, EventArgs e)
     {
         try

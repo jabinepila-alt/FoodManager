@@ -1,3 +1,4 @@
+using System.Reflection;
 using FoodManager.Donnees;
 using FoodManager.Fenetres;
 using FoodManager.Modeles;
@@ -7,13 +8,37 @@ namespace FoodManager;
 
 public partial class FormPrincipal : Form
 {
+    // Les trois « vues » du tableau, choisies depuis le menu latéral
+    private enum FiltreType { Tous, Frais, Sec }
+
+    private const int LargeurMenu = 250;
+
     private readonly StockService _service;
     private readonly Utilisateur _utilisateur;
+    private FiltreType _filtre = FiltreType.Tous;
 
     private readonly DataGridView dgvProduits = new();
     private readonly TextBox txtRecherche = new();
     private readonly NumericUpDown numQuantite = new();
-    private readonly Label lblInfo = new();
+    private readonly Label lblVue = new();          // titre de la vue (ex. « Produits frais »)
+    private readonly Label lblResume = new();       // « 8 produits · 4 alertes »
+    private readonly Label lblUtilisateur = new();  // utilisateur connecté (bas du menu)
+
+    // Bouton du menu pour chaque vue : sert à écrire le compteur et à surligner la vue active
+    private readonly Dictionary<FiltreType, Button> _boutonsMenu = new();
+
+    // Polices créées une seule fois (créer une police à chaque affichage gaspille de la mémoire)
+    private static readonly Font PoliceMenu = Theme.Police(10.5f);
+    private static readonly Font PoliceMenuActif = Theme.Police(10.5f, FontStyle.Bold);
+
+    // Couleurs d'alerte douces (pastel) et leur version « ligne sélectionnée »
+    private static readonly Color FondPerime = Color.FromArgb(248, 205, 200);
+    private static readonly Color FondBientot = Color.FromArgb(252, 228, 185);
+    private static readonly Color FondStockBas = Color.FromArgb(245, 241, 196);
+    private static readonly Color SelPerime = Color.FromArgb(232, 150, 140);
+    private static readonly Color SelBientot = Color.FromArgb(243, 190, 110);
+    private static readonly Color SelStockBas = Color.FromArgb(228, 220, 130);
+    private static readonly Color SelNormal = Color.FromArgb(190, 218, 150);
 
     public FormPrincipal(Utilisateur utilisateur)
     {
@@ -24,7 +49,7 @@ public partial class FormPrincipal : Form
             new MouvementRepository(),
             new CategorieRepository());
         CreerInterface();
-        Text += $" - {_utilisateur.Identifiant} ({_utilisateur.Role})";
+        lblUtilisateur.Text = $"{_utilisateur.Identifiant}{Environment.NewLine}{_utilisateur.Role}";
         AppliquerDroits();
         ChargerProduits();
     }
@@ -40,10 +65,11 @@ public partial class FormPrincipal : Form
                      .Where(b => b.Text == "Modifier" || b.Text == "Supprimer"))
         {
             bouton.Enabled = false;
+            bouton.ForeColor = Color.FromArgb(120, 150, 110);   // texte atténué
         }
     }
 
-    // Parcourt récursivement tous les contrôles (y compris ceux du FlowLayoutPanel).
+    // Parcourt récursivement tous les contrôles (y compris ceux des panneaux).
     private static IEnumerable<Control> Tous(Control parent)
     {
         foreach (Control c in parent.Controls)
@@ -59,12 +85,37 @@ public partial class FormPrincipal : Form
     private void CreerInterface()
     {
         Text = "FoodManager - Gestion des provisions";
-        Size = new Size(1200, 650);
+        Size = new Size(1300, 760);
+        MinimumSize = new Size(1050, 720);
         StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Theme.Creme;
 
+        ConfigurerTableau();
+
+        // Zone de droite : titre + recherche en haut, tableau au milieu, légende en bas
+        var contenu = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.Creme,
+            Padding = new Padding(26, 18, 26, 10)
+        };
+        // ORDRE : le contrôle Fill d'abord, puis ceux qui se collent aux bords
+        // (le dernier ajouté se place le plus près du bord).
+        contenu.Controls.Add(dgvProduits);
+        contenu.Controls.Add(CreerLegende());
+        contenu.Controls.Add(CreerEnteteContenu());
+
+        Controls.Add(contenu);              // Fill : prend la place restante
+        Controls.Add(CreerMenuLateral());   // Left : collé à gauche
+    }
+
+    // ----- Tableau : style épuré -----
+    private void ConfigurerTableau()
+    {
         dgvProduits.Dock = DockStyle.Fill;
         dgvProduits.ReadOnly = true;
         dgvProduits.AllowUserToAddRows = false;
+        dgvProduits.AllowUserToResizeRows = false;
         dgvProduits.RowHeadersVisible = false;
         dgvProduits.MultiSelect = false;
         dgvProduits.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
@@ -77,104 +128,291 @@ public partial class FormPrincipal : Form
         dgvProduits.Columns.Add("colDate", "Péremption");
         dgvProduits.Columns.Add("colEtat", "État");
 
-        txtRecherche.Width = 180;
-        txtRecherche.PlaceholderText = "Nom du produit...";
-        txtRecherche.TextChanged += txtRecherche_TextChanged;
+        // Aspect général : fond crème, seulement des lignes horizontales fines
+        dgvProduits.BorderStyle = BorderStyle.None;
+        dgvProduits.BackgroundColor = Theme.Creme;
+        dgvProduits.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        dgvProduits.GridColor = Color.FromArgb(228, 214, 190);
+        dgvProduits.RowTemplate.Height = 36;
+        dgvProduits.DefaultCellStyle.Font = Theme.Police(10.5f);
+        dgvProduits.DefaultCellStyle.ForeColor = Theme.Brun;
+        dgvProduits.DefaultCellStyle.Padding = new Padding(8, 0, 0, 0);
+        dgvProduits.DefaultCellStyle.SelectionForeColor = Theme.Brun;
+
+        // En-tête : « EnableHeadersVisualStyles = false » est obligatoire,
+        // sinon Windows ignore nos couleurs (c'est ce qui rendait « Nom » bleu).
+        dgvProduits.EnableHeadersVisualStyles = false;
+        dgvProduits.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+        dgvProduits.ColumnHeadersHeight = 40;
+        DataGridViewCellStyle styleEntete = dgvProduits.ColumnHeadersDefaultCellStyle;
+        styleEntete.BackColor = Theme.VertFonce;
+        styleEntete.ForeColor = Theme.Creme;
+        styleEntete.SelectionBackColor = Theme.VertFonce;   // plus de bleu au clic
+        styleEntete.SelectionForeColor = Theme.Creme;
+        styleEntete.Font = Theme.Police(10, FontStyle.Bold);
+        styleEntete.Padding = new Padding(8, 0, 0, 0);
+
+        // Double buffering : le tableau se dessine en mémoire avant l'écran, d'où moins de scintillement.
+        // La propriété est protégée, on y accède par réflexion.
+        typeof(DataGridView)
+            .GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.SetValue(dgvProduits, true);
+    }
+
+    // ----- En-tête de la zone de droite : titre de la vue + recherche + quantité -----
+    private Panel CreerEnteteContenu()
+    {
+        var entete = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Theme.Creme };
+
+        lblVue.AutoSize = true;
+        lblVue.Left = 0;
+        lblVue.Top = 4;
+        lblVue.Font = Theme.Police(24, FontStyle.Bold);
+        lblVue.ForeColor = Theme.Brun;
+
+        lblResume.AutoSize = true;
+        lblResume.Left = 3;
+        lblResume.Top = 56;
+        lblResume.Font = Theme.Police(10.5f);
+        lblResume.ForeColor = Color.FromArgb(150, 90, 55);
+
+        // Bloc de droite : champ de recherche arrondi + quantité
+        var droite = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right,
+            Width = 470,
+            WrapContents = false,
+            BackColor = Theme.Creme,
+            Padding = new Padding(0, 14, 0, 0)
+        };
+        droite.Controls.Add(CreerChampRecherche());
+        droite.Controls.Add(CreerEtiquette("Quantité"));
 
         numQuantite.Minimum = 1;
         numQuantite.Maximum = 10000;
         numQuantite.Value = 1;
-        numQuantite.Width = 70;
+        numQuantite.Width = 80;
+        numQuantite.Font = Theme.Police(11);
+        numQuantite.Margin = new Padding(0, 8, 0, 0);
+        droite.Controls.Add(numQuantite);
 
-        var barre = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            Height = 85,
-            Padding = new Padding(6)
-        };
-        barre.Controls.Add(CreerEtiquette("Rechercher :"));
-        barre.Controls.Add(txtRecherche);
-        barre.Controls.Add(CreerBouton("Ajouter", btnAjouter_Click));
-        barre.Controls.Add(CreerBouton("Modifier", btnModifier_Click));
-        barre.Controls.Add(CreerBouton("Supprimer", btnSupprimer_Click));
-        barre.Controls.Add(CreerEtiquette("Quantité :"));
-        barre.Controls.Add(numQuantite);
-        barre.Controls.Add(CreerBouton("Entrée de stock", btnEntree_Click));
-        barre.Controls.Add(CreerBouton("Sortie de stock", btnSortie_Click));
-        barre.Controls.Add(CreerBouton("Historique", btnHistorique_Click));
-        barre.Controls.Add(CreerBouton("Liste de courses (CSV)", btnCourses_Click));
-        barre.Controls.Add(CreerBouton("Statistiques", btnStats_Click));
-
-        lblInfo.Dock = DockStyle.Bottom;
-        lblInfo.Height = 28;
-        lblInfo.TextAlign = ContentAlignment.MiddleLeft;
-
-        AppliquerTheme(barre);
-
-        Controls.Add(dgvProduits);
-        Controls.Add(barre);
-        Controls.Add(lblInfo);
-        Controls.Add(dgvProduits);
-        Controls.Add(barre);
-        Controls.Add(lblInfo);
-
-
+        entete.Controls.Add(droite);
+        entete.Controls.Add(lblVue);
+        entete.Controls.Add(lblResume);
+        return entete;
     }
 
-    private static Button CreerBouton(string texte, EventHandler action)
+    // Champ de recherche : panneau blanc arrondi contenant une TextBox sans bordure
+    private Panel CreerChampRecherche()
     {
-        var bouton = new Button { Text = texte, AutoSize = true };
+        txtRecherche.BorderStyle = BorderStyle.None;
+        txtRecherche.BackColor = Color.White;
+        txtRecherche.Font = Theme.Police(10.5f);
+        txtRecherche.PlaceholderText = "Rechercher un produit...";
+        txtRecherche.SetBounds(16, 9, 228, 24);
+        txtRecherche.TextChanged += txtRecherche_TextChanged;
+
+        var panneau = new Panel { Width = 262, Height = 40, BackColor = Color.White, Margin = new Padding(0, 0, 18, 0) };
+        panneau.Controls.Add(txtRecherche);
+        Theme.Arrondir(panneau, 14);
+        return panneau;
+    }
+
+    // ----- Légende : trois pastilles de couleur -----
+    private static FlowLayoutPanel CreerLegende()
+    {
+        var legende = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 42,
+            BackColor = Theme.Creme,
+            Padding = new Padding(0, 10, 0, 0)
+        };
+        legende.Controls.Add(CreerPuce("Périmé", FondPerime));
+        legende.Controls.Add(CreerPuce("Bientôt périmé", FondBientot));
+        legende.Controls.Add(CreerPuce("Stock bas", FondStockBas));
+        return legende;
+    }
+
+    private static Label CreerPuce(string texte, Color couleur)
+    {
+        var puce = new Label
+        {
+            Text = texte,
+            AutoSize = true,
+            BackColor = couleur,
+            ForeColor = Theme.Brun,
+            Font = Theme.Police(9),
+            Padding = new Padding(10, 4, 10, 4),
+            Margin = new Padding(0, 0, 10, 0)
+        };
+        Theme.Arrondir(puce, 10);
+        return puce;
+    }
+
+    // ----- Menu latéral (sidebar) -----
+    private Panel CreerMenuLateral()
+    {
+        var menu = new Panel { Dock = DockStyle.Left, Width = LargeurMenu, BackColor = Theme.VertFonce };
+
+        // FlowLayoutPanel en colonne : les éléments s'empilent dans l'ordre où on les ajoute
+        var liste = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            BackColor = Theme.VertFonce
+        };
+
+        liste.Controls.Add(new Label
+        {
+            Text = "FoodManager",
+            Font = Theme.Police(19, FontStyle.Bold),
+            ForeColor = Theme.Creme,
+            AutoSize = false,
+            Width = LargeurMenu,
+            Height = 72,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(22, 0, 0, 0),
+            Margin = Padding.Empty
+        });
+
+        // Gros bouton d'action principal
+        var ajouter = new Button
+        {
+            Text = "+   Ajouter un produit",
+            Width = LargeurMenu - 36,
+            Height = 42,
+            Margin = new Padding(18, 2, 18, 12)
+        };
+        Theme.Styler(ajouter, StyleBouton.Principal);
+        ajouter.Font = Theme.Police(10.5f, FontStyle.Bold);
+        ajouter.Click += btnAjouter_Click;
+        liste.Controls.Add(ajouter);
+
+        liste.Controls.Add(CreerSection("CATALOGUE"));
+        liste.Controls.Add(CreerMenuFiltre(FiltreType.Tous, "Tous les produits"));
+        liste.Controls.Add(CreerMenuFiltre(FiltreType.Frais, "Produits frais"));
+        liste.Controls.Add(CreerMenuFiltre(FiltreType.Sec, "Produits secs"));
+
+        liste.Controls.Add(CreerSection("PRODUITS"));
+        liste.Controls.Add(CreerItemMenu("Modifier", btnModifier_Click));
+        liste.Controls.Add(CreerItemMenu("Supprimer", btnSupprimer_Click));
+
+        liste.Controls.Add(CreerSection("STOCK"));
+        liste.Controls.Add(CreerItemMenu("Entrée de stock", btnEntree_Click));
+        liste.Controls.Add(CreerItemMenu("Sortie de stock", btnSortie_Click));
+        liste.Controls.Add(CreerItemMenu("Historique", btnHistorique_Click));
+
+        liste.Controls.Add(CreerSection("RAPPORTS"));
+        liste.Controls.Add(CreerItemMenu("Liste de courses (CSV)", btnCourses_Click));
+        liste.Controls.Add(CreerItemMenu("Statistiques", btnStats_Click));
+
+        // Bas du menu : utilisateur connecté
+        var pied = new Panel { Dock = DockStyle.Bottom, Height = 64, BackColor = Color.FromArgb(24, 62, 20) };
+        lblUtilisateur.Dock = DockStyle.Fill;
+        lblUtilisateur.Font = Theme.Police(10);
+        lblUtilisateur.ForeColor = Theme.VertClair;
+        lblUtilisateur.TextAlign = ContentAlignment.MiddleLeft;
+        lblUtilisateur.Padding = new Padding(22, 0, 0, 0);
+        pied.Controls.Add(lblUtilisateur);
+
+        menu.Controls.Add(liste);   // Fill d'abord
+        menu.Controls.Add(pied);    // puis Bottom
+        return menu;
+    }
+
+    // Petit titre de section dans le menu
+    private static Label CreerSection(string texte) => new()
+    {
+        Text = texte,
+        AutoSize = false,
+        Width = LargeurMenu,
+        Height = 32,
+        Font = Theme.Police(8.5f, FontStyle.Bold),
+        ForeColor = Color.FromArgb(150, 190, 120),
+        TextAlign = ContentAlignment.BottomLeft,
+        Padding = new Padding(22, 0, 0, 4),
+        Margin = Padding.Empty
+    };
+
+    // Un élément du menu : bouton plat pleine largeur, qui s'éclaircit au survol
+    private static Button CreerItemMenu(string texte, EventHandler action)
+    {
+        var bouton = new Button
+        {
+            Text = texte,
+            Width = LargeurMenu,
+            Height = 38,
+            FlatStyle = FlatStyle.Flat,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(22, 0, 0, 0),
+            Margin = Padding.Empty,
+            BackColor = Theme.VertFonce,
+            ForeColor = Theme.Creme,
+            Font = PoliceMenu,
+            Cursor = Cursors.Hand
+        };
+        bouton.FlatAppearance.BorderSize = 0;
+        bouton.FlatAppearance.MouseOverBackColor = Color.FromArgb(46, 105, 40);   // survol
+        bouton.FlatAppearance.MouseDownBackColor = Color.FromArgb(60, 125, 50);   // clic
         bouton.Click += action;
         return bouton;
     }
 
-    private static Label CreerEtiquette(string texte) =>
-        new() { Text = texte, AutoSize = true, Margin = new Padding(8, 8, 3, 0) };
-
-    // ---------- Thème (mêmes couleurs que la fenêtre de connexion) ----------
-
-    private static readonly Color VertFonce = Color.FromArgb(20, 70, 40);
-    private static readonly Color VertClair = Color.FromArgb(150, 200, 20);
-
-    private void AppliquerTheme(Control barre)
+    // Élément de menu qui change la vue (Tous / Frais / Secs)
+    private Button CreerMenuFiltre(FiltreType filtre, string texte)
     {
-        barre.BackColor = VertFonce;
-        foreach (Control c in barre.Controls)
+        Button bouton = CreerItemMenu(texte, (_, _) =>
         {
-            if (c is Button b)
-            {
-                b.FlatStyle = FlatStyle.Flat;
-                b.FlatAppearance.BorderSize = 0;
-                b.BackColor = VertClair;
-                b.ForeColor = Color.White;
-                b.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-                b.Cursor = Cursors.Hand;
-            }
-            else if (c is Label l)
-            {
-                l.ForeColor = Color.White;
-            }
-        }
-
-        lblInfo.BackColor = VertFonce;
-        lblInfo.ForeColor = Color.White;
-
-        dgvProduits.EnableHeadersVisualStyles = false;
-        dgvProduits.ColumnHeadersDefaultCellStyle.BackColor = VertFonce;
-        dgvProduits.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-        dgvProduits.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-        dgvProduits.DefaultCellStyle.SelectionBackColor = Color.FromArgb(60, 120, 70);
-        dgvProduits.DefaultCellStyle.SelectionForeColor = Color.White;
-        dgvProduits.BackgroundColor = Color.White;
+            _filtre = filtre;
+            ChargerProduits();
+        });
+        bouton.Tag = texte;              // on garde le nom de base, car on y ajoute un compteur
+        _boutonsMenu[filtre] = bouton;
+        return bouton;
     }
 
+    private static Label CreerEtiquette(string texte) =>
+        new()
+        {
+            Text = texte,
+            AutoSize = true,
+            Margin = new Padding(0, 14, 6, 0),
+            Font = Theme.Police(10, FontStyle.Bold),
+            ForeColor = Theme.Brun
+        };
+
     // ---------- Affichage ----------
+
+    // Vrai si le produit appartient à la vue choisie.
+    // « p is ProduitFrais » teste le type réel de l'objet (polymorphisme).
+    private static bool Correspond(Produit p, FiltreType filtre) => filtre switch
+    {
+        FiltreType.Frais => p is ProduitFrais,
+        FiltreType.Sec => p is ProduitSec,
+        _ => true
+    };
+
+    private static string TitreVue(FiltreType filtre) => filtre switch
+    {
+        FiltreType.Frais => "Produits frais",
+        FiltreType.Sec => "Produits secs",
+        _ => "Tous les produits"
+    };
 
     private void ChargerProduits()
     {
         var libelles = _service.Categories().ToDictionary(c => c.Id, c => c.Libelle);
-        List<Produit> produits = _service.Rechercher(txtRecherche.Text);
 
+        // 1) tous les produits qui correspondent à la recherche
+        List<Produit> tousLesProduits = _service.Rechercher(txtRecherche.Text);
+        // 2) parmi eux, seulement ceux de la vue choisie (LINQ)
+        List<Produit> produits = tousLesProduits.Where(p => Correspond(p, _filtre)).ToList();
+
+        MettreAJourMenu(tousLesProduits);
+
+        dgvProduits.SuspendLayout();   // on évite de redessiner à chaque ligne ajoutée
         dgvProduits.Rows.Clear();
         foreach (Produit produit in produits)
         {
@@ -190,11 +428,29 @@ public partial class FormPrincipal : Form
             DataGridViewRow ligne = dgvProduits.Rows[index];
             ligne.Tag = produit;
             ligne.DefaultCellStyle.BackColor = CouleurPour(produit);
+            // La ligne sélectionnée garde sa teinte d'alerte (plus foncée) au lieu d'une couleur unique
+            ligne.DefaultCellStyle.SelectionBackColor = CouleurSelection(produit);
         }
+        dgvProduits.ResumeLayout();
 
         int alertes = produits.Count(p => p.EstPerime || p.BientotPerime || p.StockBas);
-        lblInfo.Text = $"  {produits.Count} produit(s), {alertes} en alerte.    " +
-                       "Rouge : périmé    Orange : bientôt périmé    Jaune : stock bas";
+        lblVue.Text = TitreVue(_filtre);
+        lblResume.Text = $"{produits.Count} produit(s) affiché(s)   ·   {alertes} en alerte";
+    }
+
+    // Écrit le compteur dans chaque élément du menu et surligne la vue active
+    private void MettreAJourMenu(List<Produit> produits)
+    {
+        foreach (var (filtre, bouton) in _boutonsMenu)
+        {
+            int nombre = produits.Count(p => Correspond(p, filtre));
+            bouton.Text = $"{bouton.Tag}   ({nombre})";
+
+            bool actif = filtre == _filtre;
+            bouton.BackColor = actif ? Theme.VertOlive : Theme.VertFonce;
+            bouton.ForeColor = actif ? Theme.VertClair : Theme.Creme;
+            bouton.Font = actif ? PoliceMenuActif : PoliceMenu;
+        }
     }
 
     private static string Etat(Produit p) =>
@@ -204,10 +460,16 @@ public partial class FormPrincipal : Form
         : "OK";
 
     private static Color CouleurPour(Produit p) =>
-        p.EstPerime ? Color.LightCoral
-        : p.BientotPerime ? Color.Orange
-        : p.StockBas ? Color.Khaki
+        p.EstPerime ? FondPerime
+        : p.BientotPerime ? FondBientot
+        : p.StockBas ? FondStockBas
         : Color.White;
+
+    private static Color CouleurSelection(Produit p) =>
+        p.EstPerime ? SelPerime
+        : p.BientotPerime ? SelBientot
+        : p.StockBas ? SelStockBas
+        : SelNormal;
 
     // ---------- Aides ----------
 
@@ -317,25 +579,52 @@ public partial class FormPrincipal : Form
 
     private void btnCourses_Click(object? sender, EventArgs e)
     {
-        List<Produit> courses = _service.ListeCourses();
-        if (courses.Count == 0)
+        try
         {
-            MessageBox.Show("Aucun produit en stock bas.", "Liste de courses",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
+            List<Produit> courses = _service.ListeCourses();
+            if (courses.Count == 0)
+            {
+                MessageBox.Show("Aucun produit en stock bas.", "Liste de courses",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var dialogue = new SaveFileDialog
+            {
+                Filter = "Document HTML (*.html)|*.html|Fichier CSV (*.csv)|*.csv",
+                FileName = $"liste_de_courses_{DateTime.Now:yyyy-MM-dd}",
+                DefaultExt = "html",
+                AddExtension = true
+            };
+            if (dialogue.ShowDialog(this) != DialogResult.OK) return;
+
+            string chemin = dialogue.FileName;
+            bool estCsv = Path.GetExtension(chemin).Equals(".csv", StringComparison.OrdinalIgnoreCase);
+
+            if (estCsv)
+            {
+                if (!Executer(() => _service.Exporter(courses, chemin))) return;
+            }
+            else
+            {
+                var libelles = _service.Categories().ToDictionary(c => c.Id, c => c.Libelle);
+                string html = ListeCoursesHtml.Generer(courses, libelles, _utilisateur.Identifiant);
+                File.WriteAllText(chemin, html, new System.Text.UTF8Encoding(true));
+            }
+
+            DialogResult ouvrir = MessageBox.Show(
+                $"{courses.Count} produit(s) exporté(s).{Environment.NewLine}Ouvrir le fichier maintenant ?",
+                "Liste de courses", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (ouvrir == DialogResult.Yes)
+            {
+                System.Diagnostics.Process.Start(
+                    new System.Diagnostics.ProcessStartInfo(chemin) { UseShellExecute = true });
+            }
         }
-
-        using var dialogue = new SaveFileDialog
+        catch (Exception ex)
         {
-            Filter = "Fichier CSV (*.csv)|*.csv",
-            FileName = "liste_de_courses.csv"
-        };
-        if (dialogue.ShowDialog(this) != DialogResult.OK) return;
-
-        if (Executer(() => _service.Exporter(courses, dialogue.FileName)))
-        {
-            MessageBox.Show($"{courses.Count} produit(s) exporté(s).", "Liste de courses",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show($"Export impossible ({ex.GetType().Name}) :{Environment.NewLine}{ex.Message}",
+                "Liste de courses", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
