@@ -109,9 +109,16 @@ public partial class FormPrincipal : Form
         lblInfo.Height = 28;
         lblInfo.TextAlign = ContentAlignment.MiddleLeft;
 
+        AppliquerTheme(barre);
+
         Controls.Add(dgvProduits);
         Controls.Add(barre);
         Controls.Add(lblInfo);
+        Controls.Add(dgvProduits);
+        Controls.Add(barre);
+        Controls.Add(lblInfo);
+
+
     }
 
     private static Button CreerBouton(string texte, EventHandler action)
@@ -123,6 +130,43 @@ public partial class FormPrincipal : Form
 
     private static Label CreerEtiquette(string texte) =>
         new() { Text = texte, AutoSize = true, Margin = new Padding(8, 8, 3, 0) };
+
+    // ---------- Thème (mêmes couleurs que la fenêtre de connexion) ----------
+
+    private static readonly Color VertFonce = Color.FromArgb(20, 70, 40);
+    private static readonly Color VertClair = Color.FromArgb(150, 200, 20);
+
+    private void AppliquerTheme(Control barre)
+    {
+        barre.BackColor = VertFonce;
+        foreach (Control c in barre.Controls)
+        {
+            if (c is Button b)
+            {
+                b.FlatStyle = FlatStyle.Flat;
+                b.FlatAppearance.BorderSize = 0;
+                b.BackColor = VertClair;
+                b.ForeColor = Color.White;
+                b.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+                b.Cursor = Cursors.Hand;
+            }
+            else if (c is Label l)
+            {
+                l.ForeColor = Color.White;
+            }
+        }
+
+        lblInfo.BackColor = VertFonce;
+        lblInfo.ForeColor = Color.White;
+
+        dgvProduits.EnableHeadersVisualStyles = false;
+        dgvProduits.ColumnHeadersDefaultCellStyle.BackColor = VertFonce;
+        dgvProduits.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+        dgvProduits.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+        dgvProduits.DefaultCellStyle.SelectionBackColor = Color.FromArgb(60, 120, 70);
+        dgvProduits.DefaultCellStyle.SelectionForeColor = Color.White;
+        dgvProduits.BackgroundColor = Color.White;
+    }
 
     // ---------- Affichage ----------
 
